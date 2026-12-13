@@ -14,11 +14,11 @@ Full page: terminal window, mixed output, history table, command list
 
 ![整页](docs/page.png)
 
-交互终端（`ls --color`、ANSI 颜色、可选中复制）
+命令界面为深色 Ubuntu 22.04 仿制：深紫 `#300a24` 底、Tango 十六色、Adwaita 深色标题栏与窗口按钮、可选中的等宽文本；以下是浏览器里通过 HTTP(S) 打开的终端截图，`ls --color`、ANSI 颜色与真实终端一致。
 
-Interactive terminal (`ls --color`, ANSI colors, selectable text)
+The command interface is a dark Ubuntu 22.04 replica: `#300a24` background, Tango 16-color palette, Adwaita dark title bar and window buttons, selectable monospace text. Below is the terminal served over HTTP(S) and opened in a browser; `ls --color` and ANSI colors match the real terminal.
 
-![终端](docs/terminal.png)
+![HTTP 终端](docs/terminal.png)
 
 输入 `/` 的命令补全（↑↓ 选择、Enter 填入、Tab 补齐）
 
