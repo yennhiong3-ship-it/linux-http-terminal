@@ -1,75 +1,106 @@
-# XP 风格 HTTPS 命令终端
+# 内网网页操控 Linux
 
-一个跑在局域网上的单文件 HTTPS 服务 + 复古（Windows XP 外壳）网页端。页面既能发字符串回显，也能当命令面板用，还能直接在浏览器里多开 **真正的 Linux 交互终端**（pty + bash，可跑 vim/top/htop）。所有操作写进一张统一的历史表，多客户端共享。
+在局域网里用浏览器操控一台 Linux 主机的单文件 HTTPS 服务。网页可以发字符串回显、执行命令、上传/展示图片，也能多开真正的 Linux 交互终端（pty + bash），所有操作写入同一张历史表，由所有客户端共享。
 
-## 功能
+A single-file HTTPS service for driving a Linux host from a browser on your LAN. The page can echo strings, run commands, show images, and open multiple real interactive terminals (pty + bash). Every action is written into one shared history table.
 
-- **HTTPS 自签证书**（默认 10 年，SAN 带本机 IP），80 端口 301 跳 443
-- **发字符串**：提交什么就回显 `Received"..."`，并记入历史
-- **命令**：以 `/` 开头，特殊命令见下表；不认识的命令返回 `error: unknown command "..."`
-- **混排**：用 ` and ` 连接多段，如 `abc and /image pic.png and 123`，逐段渲染（文字/图片/HTML 可混）
-- **网页终端**：`/$` 开一个真 pty 终端窗口，支持多开、拖拽、八向拉伸、最大化、折叠、双击标题栏最大化
-  - Ubuntu 原生观感：`#300a24` 底、Tango 配色、Adwaita 深色标题栏、文字可选、选区配色
-  - 键盘原生：Enter 执行、Ctrl+C/D/L、Tab 补全、Esc 回主输入框；命令运行时输出体有进程会被识别
-  - 关闭有进程在跑的终端会弹 GNOME 风格确认框；shell 退出即关窗
-- **历史表**：`level / input / ret / time / type / ip` 六列，最新在最上，2px 加粗框线
-  - `level`：`ret` 以 `error` 开头的标 `[error]`（红），其余 `[info]`（绿），颜色只作用于标记
-  - `ret` 里的图片地址与 URL 可点击
-  - 所有客户端共享同一份历史，`/rminfo` 清空也对所有端生效
-- **无刷新交互**：提交走 XHR，只替换「本次返回 / 历史表 / 终端列表」三块，页面不闪、终端不重建
-- **命令补全**：输入 `/` 下拉命令，逐字过滤，↑↓ 选择、Enter 填入、Tab 补齐、Esc 关闭；`/cmd and /cmd` 这种第二段也能补齐
+> English follows the Chinese section by section.
 
-## 命令
+## 截图 / Screenshots
 
-| 命令 | 说明 |
+整页：终端窗口、混排返回、历史表、命令列表
+
+Full page: terminal window, mixed output, history table, command list
+
+![整页](docs/page.png)
+
+交互终端（`ls --color`、ANSI 颜色、可选中复制）
+
+Interactive terminal (`ls --color`, ANSI colors, selectable text)
+
+![终端](docs/terminal.png)
+
+输入 `/` 的命令补全（↑↓ 选择、Enter 填入、Tab 补齐）
+
+Command completion after typing `/` (↑↓ to move, Enter to fill, Tab to complete)
+
+![补全](docs/completion.png)
+
+终端里有进程在跑时关闭会先确认
+
+Confirm before closing a terminal that still has a running process
+
+![关闭确认](docs/close-confirm.png)
+
+## 功能 / Features
+
+- HTTPS 自签证书（默认 10 年，SAN 带本机 IP），80 端口 301 跳 443 / Self-signed HTTPS (10 years, SAN includes host IP), port 80 redirects to 443
+- 发字符串即回显 `Received"..."`，并写入历史 / Submit any string, get `Received"..."` and a history row
+- 以 `/` 开头走命令；未知命令返回 `error: unknown command "..."` / `/`-prefixed input is treated as a command; unknown ones return `error: unknown command "..."`
+- ` and ` 混排多段内容，文字、图片、HTML 可混 / Join several segments with ` and `, mixing text, images and HTML
+- 网页终端：多开、拖拽、八向拉伸、最大化、折叠、双击标题栏最大化 / Web terminal: multiple windows, drag, 8-direction resize, maximize, collapse, double-click title to maximize
+- 键盘原生：Enter 执行、Ctrl+C/D/L、Tab 补全、Esc 回主输入框 / Native keys: Enter, Ctrl+C/D/L, Tab completion, Esc back to main input
+- 关闭仍有进程在跑的终端会弹确认；shell 退出即关窗 / Closing a busy terminal asks for confirmation; the window closes as soon as the shell exits
+- 历史表六列 `level / input / ret / time / type / ip`，最新在上；`ret` 里的地址可点击 / History table with six columns, newest first; URLs in `ret` are clickable
+- `level`：`ret` 以 `error` 开头标 `[error]`（红），其余 `[info]`（绿），颜色只作用于标记 / `level` is `[error]` (red) when `ret` starts with `error`, otherwise `[info]` (green); only the tag is colored
+- 提交走 XHR，只替换返回区、历史表、终端列表，页面不刷新 / Submits use XHR and replace only the result, history and terminal list, so the page never reloads
+
+## 命令 / Commands
+
+| 命令 / Command | 说明 / Description |
 | :-- | :-- |
-| `/echo [str]` | 原样重复内容（不带引号） |
-| `/title [str]` | 加粗加大标题 |
-| `/image [name]` | 返回 `images/` 下的图片 |
-| `/rminfo` | 清空历史（自身不入库） |
-| `/$` | 开一个交互终端窗口 |
-| `/$ [编号]` | 按指定编号开终端（同编号复用） |
-| `/$destroy [编号]` | 销毁指定终端 |
-| `/$destroyall` | 销毁全部终端 |
-| `/$ [命令]` | 一次性执行 shell 命令并返回输出 |
+| `/echo [str]` | 原样重复内容 / Repeat the text as-is |
+| `/title [str]` | 加粗加大标题 / Big bold title |
+| `/image [name]` | 返回 `images/` 下的图片 / Return an image from `images/` |
+| `/rminfo` | 清空历史（自身不入库）/ Clear history (not recorded itself) |
+| `/$` | 开一个交互终端 / Open an interactive terminal |
+| `/$ [编号]` | 按编号开终端，同编号复用 / Open by id, reuse the same id |
+| `/$destroy [编号]` | 销毁指定终端 / Destroy one terminal |
+| `/$destroyall` | 销毁全部终端 / Destroy all terminals |
+| `/$ [命令]` | 一次性执行 shell 命令 / Run a one-shot shell command |
 
-## 部署
+## 部署 / Deploy
 
-目标机需 Linux + systemd + 有 sudo 权限的用户。默认以 `dd` 用户跑终端 shell，可用环境变量覆盖：
+目标机需 Linux + systemd，且执行者可用 sudo。交互终端的系统用户默认 `dd`，可用 `ECHO_USER` 覆盖。
+
+Target: Linux with systemd, run as a user allowed to sudo. The terminal runs as `dd` by default; override with `ECHO_USER`.
 
 ```bash
-# 把 deploy_https_echo.py 传到目标机
 sudo python3 deploy_https_echo.py
-# 想换交互终端的用户：
+# 换交互终端的用户 / use another user for the terminal
 sudo ECHO_USER=youruser python3 deploy_https_echo.py
 ```
 
-脚本会：生成自签证书 → 写 `/opt/https-echo/server.py` → 建 `https-echo.service` 并 enable/start。重复执行幂等。
+部署脚本会生成证书、写 `/opt/https-echo/server.py`、创建并启动 `https-echo.service`，重复执行幂等。
 
-卸载：
+The script generates the certificate, writes `/opt/https-echo/server.py`, creates and starts `https-echo.service`; re-running is idempotent.
+
+卸载 / Uninstall:
 
 ```bash
-sudo python3 uninstall_https_echo.py            # 连文件一起删
-sudo python3 uninstall_https_echo.py --keep-files
+sudo python3 uninstall_https_echo.py              # 连文件删除 / remove files too
+sudo python3 uninstall_https_echo.py --keep-files # 保留 / keep files
 ```
 
-服务文件：`/opt/https-echo/{server.py,cert.pem,key.pem,history.json,images/}`
+服务文件 / Service files：`/opt/https-echo/{server.py,cert.pem,key.pem,history.json,images/}`
 
-## 路由
+## 路由 / Routes
 
-| 方法 | 路径 | 说明 |
+| 方法 / Method | 路径 / Path | 说明 / Description |
 | :-- | :-- | :-- |
-| GET | `/` | 页面（含历史表与终端列表） |
-| POST | `/` | 表单字段 `msg`，或裸报文 |
-| GET | `/term?id=&since=` | 终端增量输出 `{out,total,alive,busy}` |
+| GET | `/` | 页面，含历史表与终端列表 / Page with history and terminal list |
+| POST | `/` | 表单字段 `msg`，或裸报文 / Form field `msg` or raw body |
+| GET | `/term?id=&since=` | 终端增量输出 `{out,total,alive,busy}` / Incremental output |
 | POST | `/term` | `id` + `cmd` / `raw` / `act=kill` |
-| GET | `/images/<file>` | 返回图片 |
-| GET | `/api/info` | 历史 JSON |
+| GET | `/images/<file>` | 返回图片 / Serve an image |
+| GET | `/api/info` | 历史 JSON / History as JSON |
 | GET | `/ping` | `HTTPS echo ready` |
 
-## ⚠️ 安全提示
+## 安全 / Security
 
-`/$` 与 `/$ [命令]` 等价于把该用户的 shell 开在网页上，**没有任何鉴权**。只应部署在完全可控的内网，或自行加白名单 / Basic Auth / 口令后再暴露。证书是自签的，浏览器会提示不安全，属正常现象。
+`/$` 与 `/$ [命令]` 等于把该用户的 shell 开到网页上，且没有任何鉴权。只应部署在完全可控的内网；要暴露到更大范围，请自行加白名单、Basic Auth 或口令。证书自签，浏览器提示不安全属正常。
+
+`/$` and `/$ [command]` expose that user's shell on a web page with no authentication. Deploy only on a fully trusted LAN; add allow-listing, Basic Auth or a password before exposing it further. The certificate is self-signed, so browser warnings are expected.
 
 ## License
 
