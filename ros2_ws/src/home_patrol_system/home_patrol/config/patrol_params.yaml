@@ -1,0 +1,83 @@
+# ============================================================
+# 三个业务节点的参数
+# 说明：所有阈值都能调，第一轮跑先用这里的默认值。
+# ============================================================
+
+map_diff_detector:
+  ros__parameters:
+    use_sim_time: true
+    map_topic: /map
+    scan_topic: /scan
+    free_thresh: 50      # 地图值低于这个数算「通行区」；-1(未知) 永不参与判断
+    min_range: 0.10      # 小于这个距离的激光点丢掉，滤掉机器人自身轮廓
+    max_range: 6.00      # 大于这个距离的丢掉，太远的点定位误差大
+    min_hits: 6          # 同一格被扫到几次才认，防抖动
+    min_cells: 3         # 参与判定的最少格子数（下限，最终以 min_area_m2 为准）
+    min_area_m2: 0.015
+    # 连成片的异常区域最小面积（平方米）。低于这个面积当作噪声，不拍照。
+    # 实际门槛会按地图分辨率换算成格数：0.05 m 的地图约 12 格，0.03 m 约 34 格。
+    # 之前写死「8 格」，在小格分辨率下敏感三倍，加上定位误差会满地误报。
+    map_clearance_m: 0.12
+    map_edge_margin_m: 0.28
+    min_thickness_m: 0.05
+    # 地图上原有障碍（墙、家具）周围这一圈里，一概不判异常。
+    # 建图和巡航是两次运行，位姿能差几厘米到几十厘米，激光会打在
+    # 「地图上标为空地」的墙边和家具边上。不挡掉就整条路线持续误报。
+    # 代价：贴在墙边 25 厘米内放的物体检测不到。物体通常放在空地中央，影响不大。
+    max_tf_age_s: 0.20
+    # 位姿比激光时间戳落后超过这个秒数，这一帧整帧丢弃，不参与判断。
+    # 落后 0.2 秒在 0.3 m/s 下是 6 厘米错位；落后 1 秒是 30 厘米，
+    # 那种情况算出来的「差异」全是假的，宁可不算。
+    hit_window_s: 2.0
+    # 命中次数只在最近这个时间窗内累计。没有窗口，一次一秒的位姿偏移
+    # 就够凑满「命中 5 次」而被确认成异常。
+    cooldown_s: 10.0     # 一次上报后的冷却时间，防止连拍
+    dedup_radius: 0.7
+    ignore_points: "2.03,-0.58;-1.47,-2.73;1.31,0.66;4.09,-0.69;-5.13,3.11"
+    ignore_radius: 0.30
+    # 同一处异常只记一次。新算出的异常中心与已记录点距离小于这个米数就跳过，
+    # 机器人换角度再看同一堆东西时不会重复拍照。物体大就调大，例如 2.0。
+    allow_latest_tf: true
+    # TF 时间戳滞后时（虚拟机常见），按最新变换计算，牺牲一点精度换可用。
+    # 想让结果严格按激光时间戳算，就改成 false —— 代价是 TF 一抖就整帧跳过。
+    evidence_file: "~/ros2_ws/src/home_patrol_system/anomaly/evidence.log"
+    anomaly_dir: "~/ros2_ws/src/home_patrol_system/anomaly"
+    # 每判出一处异常就往这里追加一行：中心、格数、尺寸、位姿滞后、离障碍距离。
+    # 事后判断「真的是新东西」还是「算错了」，全靠这几个数。
+
+anomaly_capture:
+  ros__parameters:
+    use_sim_time: true
+    image_topic: /kinect2/qhd/image_raw   # 换机器人/换相机必须改这里
+    anomaly_dir: "~/ros2_ws/src/home_patrol_system/anomaly"
+    cooldown_s: 5.0      # 两次抓拍的最小间隔
+    dedup_radius: 0.7
+    # 同一处只存一张图。触发点与已保存点距离小于这个米数就跳过，不写第二个文件。
+
+patrol_mission:
+  ros__parameters:
+    use_sim_time: true
+    waypoints_file: ""   # 留空 = 用包内 config/waypoints.yaml
+    settle_delay_s: 30.0  # 启动后等多久再发第一个航点（等 amcl 收敛、代价地图就绪）
+    dwell_default_s: 3.0 # 航点没写 dwell 时的默认停留秒数
+    waypoint_timeout_s: 150.0
+    # 单个航点的超时。Nav2 遇到走不通的点会在原地做恢复动作（转、退），
+    # 迟迟不返回结果；超过这个秒数就取消该点、跳到下一个，避免整条巡航卡死。
+    check_localization: true
+    # 发第一个目标前先核对：AMCL 给出的位姿是否落在地图范围内。
+    # 不在就拒绝出发并打印坐标，避免机器人原地做后退恢复、越走越偏。
+    auto_stop_on_finish: true
+    # 巡航结束后发 /home_patrol/done，让检测和抓拍节点停止工作、不再刷日志。
+    # 想做连续多轮巡航不停节点，改成 false。
+    align_before_capture: true
+    # 发现异常后先原地转向，把异常对准车头，再触发抓拍。
+    # 关掉就退化为「拍到相机当时朝哪就拍哪」，照片里可能只有墙。
+    align_tolerance_rad: 0.15
+    # 车头与异常方向的允许误差（弧度）。0.15 约 8.6 度，够保证物体在画面中间。
+    align_timeout_s: 8.0
+    # 转位最多花多少秒。超时就直接拍，不再等它对准。
+    capture_settle_s: 0.8
+    # 对准后等多久再放行下一个目标，留给抓拍节点取帧存盘。
+    capture_dedup_radius: 0.7
+    # 同一处异常只抓拍一次。已经拍过的位置，新异常中心落在这个半径内就不再取景，
+    # 连转都不转。和检测端的 dedup_radius、抓拍端的 dedup_radius 构成三层保险。

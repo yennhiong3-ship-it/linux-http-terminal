@@ -1,0 +1,4 @@
+#!/bin/bash
+# rm_obs —— 删掉测试障碍物。实体不存在也算成功（可反复执行）。
+# 网页端：/run home_patrol.rm_obs
+exec ros2 run home_patrol place_obstacle.py --action rm "$@"

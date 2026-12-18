@@ -1,0 +1,17 @@
+[Unit]
+Description=HTTPS echo string server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/opt/https-echo
+ExecStart=/usr/bin/python3 /opt/https-echo/server.py
+Restart=always
+RestartSec=2
+# 重启服务时不要连带杀掉它派生的 tmux 会话和仿真进程
+KillMode=process
+KillSignal=SIGTERM
+TimeoutStopSec=8
+
+[Install]
+WantedBy=multi-user.target

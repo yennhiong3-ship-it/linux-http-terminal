@@ -1,0 +1,17 @@
+build/
+install/
+log/
+__pycache__/
+*.pyc
+*.pyo
+*.bak
+*.bak_*
+anomaly/*.png
+anomaly/*.jpg
+history.json
+images/
+cert.pem
+key.pem
+*.deb
+*.vmss
+.vscode/

@@ -1,0 +1,5 @@
+#!/bin/bash
+# add_obs —— 只往固定点位放障碍物，不起巡检。
+# 完整实测用 /run home_patrol.add_obs（那条命中的是 add_obs.launch.py）。
+# 单独放一个：ros2 run home_patrol add_obs -- --spot 2
+exec ros2 run home_patrol place_obstacle.py --action add "$@"
